@@ -8,7 +8,7 @@ import { api } from '../src/lib/api'
 import { useStore } from '../src/lib/store'
 import { recordCreate } from '../src/lib/history'
 import { frameCenterPosition, stageViewportSize } from '../src/lib/framePlacement'
-import { CAPTURE_PREFIX, parseWebCapture, pasteWebCapture } from '../src/lib/webCapture'
+import { CAPTURE_PREFIX, isWebCapture, parseWebCapture, pasteWebCapture } from '../src/lib/webCapture'
 const payload = (html: string, width = 800) =>
   CAPTURE_PREFIX + JSON.stringify({ name: 'Example', html, width, height: 600 })
 describe('Doop capture clipboard', () => {
@@ -40,6 +40,20 @@ describe('Doop capture clipboard', () => {
     vi.mocked(api.createFrame).mockClear()
     await expect(pasteWebCapture('canvas-1', payload('<p>' + '界'.repeat(999_997) + '</p>'))).rejects.toThrow('3 MB')
     expect(api.createFrame).not.toHaveBeenCalled()
+  })
+  it('accepts the CRLF prefix newline Windows clipboards write', async () => {
+    const crlfV1 = payload('<h1>Hello</h1>', 544).replace(/\n/g, '\r\n')
+    expect(isWebCapture(crlfV1)).toBe(true)
+    const capture = parseWebCapture(crlfV1)
+    expect(capture.width).toBe(544)
+    expect(capture.html).toContain('<h1>Hello</h1>')
+    const crlfV2 = (
+      'DOOP_CAPTURE_V2\n' +
+      JSON.stringify({ html: '<p>Hello</p>', stylesheet: 'p{color:red}', name: 'Large', width: 800, height: 600 })
+    ).replace(/\n/g, '\r\n')
+    expect(isWebCapture(crlfV2)).toBe(true)
+    expect(parseWebCapture(crlfV2).stylesheet).toBe('p{color:red}')
+    expect(isWebCapture('DOOP_CAPTURE_V3\r\n{}')).toBe(false)
   })
 })
 

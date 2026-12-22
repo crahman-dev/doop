@@ -7,17 +7,21 @@ import { frameCenterPosition, stageViewportSize } from './framePlacement'
 export const CAPTURE_PREFIX = 'DOOP_CAPTURE_V1\n'
 const STYLED_CAPTURE_PREFIX = 'DOOP_CAPTURE_V2\n'
 export function isWebCapture(text: string) {
-  return text.startsWith(CAPTURE_PREFIX) || text.startsWith(STYLED_CAPTURE_PREFIX)
+  // Windows clipboards convert the prefix newline to CRLF.
+  return /^DOOP_CAPTURE_V[12]\r?\n/.test(text)
 }
 
 const MAX_FRAME_HTML_BYTES = 3_000_000
 
 /** Clipboard content is untrusted, including content bearing our marker. */
 function readCapture(text: string) {
-  if (!isWebCapture(text)) throw new Error('Not a Doop capture')
-  const styled = text.startsWith(STYLED_CAPTURE_PREFIX)
-  if (text.length > (styled ? 16_000_000 : 6_100_000)) throw new Error('Capture is too large')
-  const value = JSON.parse(text.slice(styled ? STYLED_CAPTURE_PREFIX.length : CAPTURE_PREFIX.length))
+  const normalized = text.replace(/\r\n?/g, '\n')
+  if (!isWebCapture(normalized)) throw new Error('Not a Doop capture')
+  const styled = normalized.startsWith(STYLED_CAPTURE_PREFIX)
+  if (normalized.length > (styled ? 16_000_000 : 6_100_000)) throw new Error('Capture is too large')
+  const value = JSON.parse(
+    normalized.slice(styled ? STYLED_CAPTURE_PREFIX.length : CAPTURE_PREFIX.length),
+  )
   if (
     typeof value?.html !== 'string' ||
     (styled &&
